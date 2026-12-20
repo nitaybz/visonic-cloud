@@ -5,7 +5,7 @@ from datetime import timedelta
 DOMAIN = "visonic_cloud"
 
 BASE_URL = "https://visonic.tycomonitor.com"
-API_VERSION = "14.0"
+API_VERSION = "15.0"
 API_BASE = f"{BASE_URL}/rest_api/{API_VERSION}"
 
 CONF_PANEL_SERIAL = "panel_serial"
