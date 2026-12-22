@@ -24,6 +24,7 @@ from .const import (
     SUBTYPE_MC303_VANISH,
 )
 from .coordinator import VisonicDataUpdateCoordinator
+from .panel_state import active_alarms, is_memory_event, panel_is_offline
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -109,6 +110,11 @@ class VisonicZoneBinarySensor(
         return None
 
     @property
+    def available(self) -> bool:
+        """Return False when the panel is offline and the value is old."""
+        return super().available and not panel_is_offline(self.coordinator.data)
+
+    @property
     def is_on(self) -> bool | None:
         """Return true if the zone has an active alarm or warning."""
         device = self._get_device_data()
@@ -118,14 +124,11 @@ class VisonicZoneBinarySensor(
         # Check device-level warnings (ignore in-memory)
         warnings = device.get("warnings", [])
         for warning in (warnings or []):
-            if warning.get("type") != "ALARM_IN_MEMORY":
+            if not is_memory_event(warning.get("type")):
                 return True
 
         # Check active alarms for this zone (ignore in-memory)
-        alarms = self.coordinator.data.get("alarms", [])
-        for alarm in alarms:
-            if alarm.get("alarm_type") == "ALARM_IN_MEMORY":
-                continue
+        for alarm in active_alarms(self.coordinator.data):
             if alarm.get("zone") == self._device_number:
                 return True
 
