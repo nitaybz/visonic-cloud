@@ -26,6 +26,7 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import VisonicDataUpdateCoordinator
+from .panel_state import panel_is_offline
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -131,6 +132,11 @@ class VisonicTemperatureSensor(
         return None
 
     @property
+    def available(self) -> bool:
+        """Return False when the panel is offline and the value is old."""
+        return super().available and not panel_is_offline(self.coordinator.data)
+
+    @property
     def native_value(self) -> float | None:
         """Return the temperature value."""
         device = self._get_device_data()
@@ -190,6 +196,11 @@ class VisonicBrightnessSensor(
             if device["id"] == self._device_id:
                 return device
         return None
+
+    @property
+    def available(self) -> bool:
+        """Return False when the panel is offline and the value is old."""
+        return super().available and not panel_is_offline(self.coordinator.data)
 
     @property
     def native_value(self) -> float | None:

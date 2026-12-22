@@ -27,6 +27,7 @@ from .const import (
     PARTITION_STATE_HOME,
 )
 from .coordinator import VisonicDataUpdateCoordinator
+from .panel_state import active_alarms, panel_is_offline
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -126,16 +127,25 @@ class VisonicAlarmControlPanel(
                 return device.get("subtype")
         return None
 
+    def _has_active_alarm(self) -> bool:
+        """Return True when an alarm is going on in this partition."""
+        return any(
+            self._partition_id == -1
+            or self._partition_id in (alarm.get("partitions") or [])
+            for alarm in active_alarms(self.coordinator.data)
+        )
+
+    @property
+    def available(self) -> bool:
+        """Return False when the state is old, but never hide an active alarm."""
+        return super().available and (
+            not panel_is_offline(self.coordinator.data) or self._has_active_alarm()
+        )
+
     def _get_alarm_state_from_data(self) -> AlarmControlPanelState | None:
         """Determine alarm state from coordinator data."""
-        # Check for active alarms (ignore ALARM_IN_MEMORY which are historical)
-        alarms = self.coordinator.data.get("alarms", [])
-        for alarm in alarms:
-            if alarm.get("alarm_type") == "ALARM_IN_MEMORY":
-                continue
-            alarm_partitions = alarm.get("partitions", [])
-            if self._partition_id == -1 or self._partition_id in alarm_partitions:
-                return AlarmControlPanelState.TRIGGERED
+        if self._has_active_alarm():
+            return AlarmControlPanelState.TRIGGERED
 
         # Map partition state
         status = self.coordinator.data.get("status", {})
